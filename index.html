@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>추억의 뽑기 - 온라인 버전 (Pro)</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+    
+    <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        html, body {
+            margin: 0; padding: 0; height: 100dvh; overflow: hidden;
+            background-color: #e0e5ec; font-family: 'Jua', sans-serif;
+            color: #444; user-select: none;
+        }
+
+        #root { height: 100%; }
+
+        .neo-card {
+            background: #e0e5ec; border-radius: 16px;
+            box-shadow: 6px 6px 12px rgb(163,177,198,0.6), -6px -6px 12px rgba(255,255,255, 0.5);
+        }
+
+        .neo-button {
+            background: #e0e5ec; border-radius: 10px;
+            box-shadow: 4px 4px 8px #a3b1c6, -4px -4px 8px #ffffff;
+            transition: all 0.2s ease; cursor: pointer;
+        }
+
+        .neo-button:active {
+            box-shadow: inset 4px 4px 8px #a3b1c6, inset -4px -4px 8px #ffffff;
+        }
+
+        .neo-inset {
+            box-shadow: inset 4px 4px 8px #a3b1c6, inset -4px -4px 8px #ffffff;
+            background: #e0e5ec;
+        }
+
+        .board-container {
+            background-color: #1e3a8a; border-radius: 12px;
+            box-shadow: inset 4px 4px 10px rgba(0,0,0,0.3), inset -4px -4px 10px rgba(255,255,255,0.1);
+        }
+
+        .lottery-item {
+            width: 100%; height: 100%;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; border-radius: 6px;
+            transition: transform 0.1s ease; box-sizing: border-box;
+        }
+
+        .lottery-item.closed {
+            background: #2b5a9e; color: #ffd700;
+            box-shadow: 2px 2px 4px #1a365d, -1px -1px 2px #4a7abf;
+        }
+
+        .lottery-item.closed:hover {
+            transform: scale(1.05); filter: brightness(1.1); z-index: 10;
+        }
+
+        .lottery-item.opened {
+            background: #e0e5ec;
+            box-shadow: inset 2px 2px 4px #a3b1c6, inset -2px -2px 4px #ffffff;
+            cursor: default;
+        }
+
+        .rank-1 { color: #dc2626; text-shadow: 0 0 2px rgba(220,38,38,0.3); } 
+        .rank-2 { color: #ea580c; } 
+        .rank-3 { color: #16a34a; } 
+        .rank-4 { color: #2563eb; } 
+        .rank-5 { color: #9333ea; } 
+        .rank-kkwang { color: #9ca3af; } 
+
+        @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        .animate-pop { animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+        @keyframes tada {
+            0% { transform: scale(1); }
+            10%, 20% { transform: scale(0.9) rotate(-3deg); }
+            30%, 50%, 70%, 90% { transform: scale(1.1) rotate(3deg); }
+            40%, 60%, 80% { transform: scale(1.1) rotate(-3deg); }
+            100% { transform: scale(1); }
+        }
+        .animate-tada { animation: tada 1s ease-in-out; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px) rotate(-3deg); }
+            50% { transform: translateX(4px) rotate(3deg); }
+            75% { transform: translateX(-4px) rotate(-3deg); }
+        }
+        .animate-shake { animation: shake 0.4s ease-in-out; }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fadeIn { animation: fadeIn 0.3s ease-out forwards; }
+
+        .text-gradient-gold {
+            background: linear-gradient(to bottom, #FFD700, #FF8C00);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback } = React;
+
+        // --- 환경 및 스토리지 검증 ---
+        const testStorage = () => {
+            try {
+                localStorage.setItem('__test__', '1');
+                localStorage.removeItem('__test__');
+                return true;
+            } catch (e) { return false; }
+        };
+        const isStorageAvailable = testStorage();
+
+        const safeStorage = {
+            get: (key, fallback) => {
+                if (!isStorageAvailable) return fallback;
+                try {
+                    const item = window.localStorage.getItem(key);
+                    return item ? JSON.parse(item) : fallback;
+                } catch { return fallback; }
+            },
+            set: (key, value) => {
+                if (!isStorageAvailable) return;
+                try { window.localStorage.setItem(key, JSON.stringify(value)); } catch {}
+            }
+        };
+
+        // --- 사운드 매니저 ---
+        const SoundManager = {
+            ctx: null,
+            init() {
+                if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            },
+            playTear() {
+                this.init();
+                const bufferSize = this.ctx.sampleRate * 0.1;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                const noise = this.ctx.createBufferSource(); noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter(); filter.type = 'highpass'; filter.frequency.value = 1000;
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+                noise.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+                noise.start();
+            },
+            playWin() { 
+                this.init(); const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.type = 'sine';
+                osc.frequency.setValueAtTime(523.25, this.ctx.currentTime); 
+                osc.frequency.setValueAtTime(659.25, this.ctx.currentTime + 0.1); 
+                osc.frequency.setValueAtTime(783.99, this.ctx.currentTime + 0.2); 
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + 0.6);
+                osc.start(); osc.stop(this.ctx.currentTime + 0.6);
+            },
+            playJackpot() { 
+                this.init(); const now = this.ctx.currentTime;
+                const playNote = (f, t, d) => {
+                    const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+                    osc.connect(gain); gain.connect(this.ctx.destination); osc.type = 'square';
+                    osc.frequency.setValueAtTime(f, t); gain.gain.setValueAtTime(0.15, t);
+                    gain.gain.exponentialRampToValueAtTime(0.01, t + d);
+                    osc.start(t); osc.stop(t + d);
+                };
+                playNote(523.25, now, 0.15); playNote(659.25, now + 0.15, 0.15); playNote(783.99, now + 0.30, 0.15); 
+                const main = this.ctx.createOscillator(); const mainGain = this.ctx.createGain();
+                main.connect(mainGain); mainGain.connect(this.ctx.destination); main.type = 'triangle';
+                main.frequency.setValueAtTime(1046.50, now + 0.45);
+                mainGain.gain.setValueAtTime(0, now + 0.45); mainGain.gain.linearRampToValueAtTime(0.3, now + 0.5);
+                mainGain.gain.exponentialRampToValueAtTime(0.01, now + 2.0);
+                main.start(now + 0.45); main.stop(now + 2.0);
+            },
+            playLose() { 
+                this.init(); const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
+                osc.connect(gain); gain.connect(this.ctx.destination); osc.type = 'triangle';
+                osc.frequency.setValueAtTime(300, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.4);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.00001, this.ctx.currentTime + 0.4);
+                osc.start(); osc.stop(this.ctx.currentTime + 0.4);
+            }
+        };
+
+        const TOTAL_SLOTS = 100;
+
+        const initialPrizes = [
+            { id: 1, label: '1등', reward: '큰 선물', count: 1 },
+            { id: 2, label: '2등', reward: '중간 선물', count: 2 },
+            { id: 3, label: '3등', reward: '작은 선물', count: 5 },
+            { id: 4, label: '4등', reward: '간식', count: 10 },
+            { id: 5, label: '5등', reward: '칭찬 스티커', count: 20 },
+        ];
+
+        const getRankClass = (label) => {
+            const map = { '1등': 'rank-1', '2등': 'rank-2', '3등': 'rank-3', '4등': 'rank-4', '5등': 'rank-5' };
+            return map[label] || 'rank-kkwang';
+        };
+
+        const generateUID = () => window.crypto && crypto.randomUUID 
+            ? crypto.randomUUID() 
+            : Math.random().toString(36).substring(2, 9) + Date.now().toString(36);
+
+        // --- 순수 함수: 보드 데이터 생성 로직 ---
+        const createBoardData = (currentPrizes) => {
+            let tempBoard = [];
+            currentPrizes.forEach(p => {
+                const count = parseInt(p.count) || 0;
+                for (let i = 0; i < count; i++) {
+                    tempBoard.push({ type: p.label, reward: p.reward, opened: false, isShaking: false });
+                }
+            });
+            const kkwangCount = TOTAL_SLOTS - tempBoard.length;
+            for (let i = 0; i < kkwangCount; i++) {
+                tempBoard.push({ type: '꽝', reward: '-', opened: false, isShaking: false });
+            }
+            // 셔플 알고리즘
+            for (let i = tempBoard.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [tempBoard[i], tempBoard[j]] = [tempBoard[j], tempBoard[i]];
+            }
+            return tempBoard.map(item => ({ ...item, uid: generateUID() }));
+        };
+
+        // 기초적인 인코딩/디코딩
+        const encodePwd = (str) => btoa(encodeURIComponent(str));
+        const decodePwd = (str) => { try { return decodeURIComponent(atob(str)); } catch { return '0000'; } };
+
+        const CustomModal = ({ isOpen, type, title, message, data, onConfirm, onCancel, children }) => {
+            if (!isOpen) return null;
+            return (
+                <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+                    <div className="neo-card bg-[#e0e5ec] p-6 w-full max-w-sm animate-pop flex flex-col items-center">
+                        {type === 'win' && data && (
+                            <div className="text-center w-full flex flex-col items-center animate-tada">
+                                <h3 className="text-3xl font-bold mb-1 text-blue-700">🎉 당 첨 🎉</h3>
+                                <p className="text-gray-500 mb-4">정말 축하합니다!</p>
+                                <div className="my-2 p-6 rounded-[2rem] neo-inset w-full bg-[#e0e5ec] flex flex-col items-center justify-center border-2 border-white shadow-inner">
+                                    <div className={`text-6xl font-black mb-4 tracking-wider ${data.rank === '1등' ? 'text-gradient-gold' : getRankClass(data.rank)}`}>
+                                        {data.rank}
+                                    </div>
+                                    <div className="text-xl font-bold text-gray-800 bg-white bg-opacity-60 py-3 px-6 rounded-2xl shadow-sm border border-white">
+                                        🎁 {data.reward}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+                        {(type === 'alert' || type === 'confirm') && (
+                            <div className="w-full text-center">
+                                <h3 className="text-xl font-bold mb-4 text-blue-800">{title}</h3>
+                                {message && <p className="mb-6 text-gray-700 whitespace-pre-line">{message}</p>}
+                                {children}
+                            </div>
+                        )}
+                        <div className={`flex justify-center gap-4 mt-8 w-full ${type === 'win' ? 'border-t border-gray-300 pt-6' : ''}`}>
+                            {type === 'confirm' && (
+                                <button onClick={onCancel} className="px-6 py-3 neo-button text-gray-600 font-bold w-full">취소</button>
+                            )}
+                            <button onClick={onConfirm} className={`px-6 py-3 neo-button font-bold w-full ${type === 'win' ? 'text-blue-700 text-lg' : 'text-blue-600'}`}>
+                                {type === 'win' ? '신난다! 확인' : '확인'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [prizes, setPrizes] = useState(() => safeStorage.get('lottery_prizes', initialPrizes));
+            const [board, setBoard] = useState(() => {
+                const saved = safeStorage.get('lottery_board', []);
+                return saved.length === TOTAL_SLOTS ? saved : createBoardData(prizes);
+            });
+            const [isAdmin, setIsAdmin] = useState(false);
+            
+            const [adminPassword, setAdminPassword] = useState(() => {
+                const saved = safeStorage.get('lottery_pwd_hash', null);
+                return saved ? decodePwd(saved) : '0000';
+            });
+            const [showPrizeList, setShowPrizeList] = useState(() => safeStorage.get('lottery_show_list', true));
+            const [newPasswordInput, setNewPasswordInput] = useState("");
+
+            const [modal, setModal] = useState({ isOpen: false, type: 'alert', title: '', message: '', data: null, onConfirm: null, onCancel: null });
+            const [authModalOpen, setAuthModalOpen] = useState(false);
+            const [passwordInput, setPasswordInput] = useState("");
+
+            const closeModal = useCallback(() => setModal(prev => ({ ...prev, isOpen: false })), []);
+
+            const showAlert = useCallback((title, message, type = 'alert', data = null, customOnConfirm = null) => {
+                setModal({ isOpen: true, type, title, message, data, onConfirm: customOnConfirm || closeModal, onCancel: closeModal });
+            }, [closeModal]);
+
+            // 단일 책임 동기화 Effect
+            useEffect(() => {
+                if (board.length > 0) {
+                    safeStorage.set('lottery_board', board);
+                    safeStorage.set('lottery_prizes', prizes);
+                }
+            }, [board, prizes]);
+
+            useEffect(() => {
+                if (board.length > 0 && board.every(b => b.opened)) {
+                    setTimeout(() => {
+                        showAlert('🎉 이벤트 종료!', '모든 뽑기 판이 소진되었습니다.\n관리자 모드에서 판을 새로 만들어주세요.', 'alert');
+                    }, 500);
+                }
+            }, [board, showAlert]);
+
+            const handlePick = (uid) => {
+                if (isAdmin) return; 
+                
+                const index = board.findIndex(b => b.uid === uid);
+                if (index === -1 || board[index].opened) return;
+                
+                SoundManager.init();
+                SoundManager.playTear();
+                
+                const picked = board[index];
+                const isKkwang = picked.type === '꽝';
+
+                setBoard(prev => {
+                    const temp = [...prev];
+                    temp[index] = { ...temp[index], opened: true, isShaking: isKkwang };
+                    return temp;
+                });
+
+                if (isKkwang) {
+                    SoundManager.playLose();
+                    setTimeout(() => {
+                        setBoard(prev => prev.map(b => b.uid === uid ? { ...b, isShaking: false } : b));
+                    }, 400);
+                } else {
+                    setTimeout(() => {
+                        if (picked.type === '1등') SoundManager.playJackpot(); 
+                        else SoundManager.playWin(); 
+                        showAlert('', '', 'win', { rank: picked.type, reward: picked.reward });
+                    }, 200);
+                }
+            };
+
+            const updatePrize = (id, field, value) => {
+                // 실시간 유효성 검사 제거: 사용자 UX 개선을 위해 자유롭게 수정 가능하도록 허용
+                if (field === 'count') {
+                    const numValue = Math.max(0, parseInt(value) || 0);
+                    setPrizes(prizes.map(p => p.id === id ? { ...p, count: numValue } : p));
+                } else {
+                    setPrizes(prizes.map(p => p.id === id ? { ...p, [field]: value } : p));
+                }
+            };
+
+            const requestResetGame = () => {
+                // 새로고침(Reset) 시점에 전체 수량 최종 검증
+                const totalPrizeCount = prizes.reduce((sum, p) => sum + (parseInt(p.count) || 0), 0);
+                if (totalPrizeCount > TOTAL_SLOTS) {
+                    showAlert('설정 오류', `당첨 개수의 합(${totalPrizeCount}개)이 전체 칸 수(${TOTAL_SLOTS}개)를 초과할 수 없습니다.\n수량을 다시 확인해주세요.`, 'alert');
+                    return;
+                }
+
+                setModal({
+                    isOpen: true, type: 'confirm', title: '판 새로 만들기',
+                    message: '판을 새로 짜시겠습니까?\n기존의 뽑기 기록이 모두 초기화됩니다.',
+                    onConfirm: () => {
+                        closeModal();
+                        setBoard(createBoardData(prizes));
+                        setTimeout(() => showAlert('성공', '새로운 판이 생성되었습니다.', 'alert'), 300);
+                    }
+                });
+            };
+
+            const handleAdminLogin = () => {
+                if (passwordInput === adminPassword) {
+                    setIsAdmin(true); setAuthModalOpen(false); setPasswordInput("");
+                } else {
+                    showAlert("오류", "비밀번호가 틀렸습니다.", "alert"); setPasswordInput("");
+                }
+            };
+
+            const handleChangePassword = () => {
+                if(newPasswordInput.trim().length < 1) return;
+                setAdminPassword(newPasswordInput);
+                safeStorage.set('lottery_pwd_hash', encodePwd(newPasswordInput));
+                showAlert('성공', '관리자 비밀번호가 변경되었습니다.', 'alert');
+                setNewPasswordInput("");
+            };
+
+            const togglePrizeList = () => {
+                const newVal = !showPrizeList;
+                setShowPrizeList(newVal); safeStorage.set('lottery_show_list', newVal);
+            };
+
+            return (
+                <div className="flex flex-col h-full max-w-4xl mx-auto p-2 sm:p-4 box-border relative">
+                    
+                    {!isStorageAvailable && (
+                        <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-2 text-xs sm:text-sm text-center font-bold mb-2 rounded shadow shrink-0">
+                            ⚠️ 주의: 현재 환경(시크릿 모드/iframe 등)에서는 데이터가 영구 저장되지 않으며 새로고침 시 초기화됩니다.
+                        </div>
+                    )}
+
+                    <header className="flex justify-between items-center mb-2 p-3 sm:p-4 neo-card shrink-0">
+                        <h1 className="text-xl sm:text-2xl font-extrabold text-blue-800 tracking-wide flex items-center gap-2">
+                            <span>🎁</span> 추억의 종이 뽑기 
+                        </h1>
+                        <button 
+                            onClick={() => isAdmin ? setIsAdmin(false) : setAuthModalOpen(true)}
+                            className={`p-2 px-4 neo-button text-xs sm:text-sm font-bold ${isAdmin ? 'text-red-600' : 'text-gray-700'}`}
+                        >
+                            {isAdmin ? "🔒 관리 종료" : "⚙️ 설정"}
+                        </button>
+                    </header>
+
+                    {isAdmin ? (
+                        <div className="overflow-y-auto flex-1 pb-4 animate-fadeIn">
+                            <section className="p-4 sm:p-6 neo-card mb-4">
+                                <div className="flex justify-between border-b border-gray-300 pb-2 mb-4">
+                                    <h2 className="text-lg font-bold text-gray-800">⚙️ 당첨 내용 설정</h2>
+                                    <span className="text-sm font-bold text-blue-600">
+                                        현재 세팅: {prizes.reduce((sum, p) => sum + (parseInt(p.count) || 0), 0)} / {TOTAL_SLOTS}개
+                                    </span>
+                                </div>
+                                <div className="grid grid-cols-1 gap-3">
+                                    {prizes.map(p => (
+                                        <div key={p.id} className="flex gap-2 items-center p-3 neo-inset rounded-xl">
+                                            <span className={`w-12 font-black text-center ${getRankClass(p.label)}`}>{p.label}</span>
+                                            <input 
+                                                className="bg-transparent border-none outline-none flex-grow text-gray-800 font-bold placeholder-gray-400"
+                                                value={p.reward}
+                                                onChange={(e) => updatePrize(p.id, 'reward', e.target.value)}
+                                                placeholder="당첨 내용"
+                                            />
+                                            <div className="flex items-center bg-[#e0e5ec] rounded-lg px-2">
+                                                <input 
+                                                    type="number" min="0"
+                                                    className="bg-transparent border-none outline-none w-12 text-right font-bold text-blue-700"
+                                                    value={p.count}
+                                                    onChange={(e) => updatePrize(p.id, 'count', e.target.value)}
+                                                />
+                                                <span className="text-sm ml-1 text-gray-600">개</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="mt-6 flex justify-end">
+                                    <button onClick={requestResetGame} className="p-3 px-6 neo-button text-red-600 font-bold flex items-center gap-2">
+                                        🔄 설정 적용 및 판 새로 짜기
+                                    </button>
+                                </div>
+                            </section>
+
+                            <section className="p-4 sm:p-6 neo-card">
+                                <h2 className="text-lg font-bold text-gray-800 border-b border-gray-300 pb-2 mb-4">🛠 기타 옵션</h2>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    
+                                    <div className="flex flex-col gap-2 p-3 neo-inset rounded-xl">
+                                        <span className="text-sm font-bold text-gray-700">관리자 비밀번호 변경</span>
+                                        <div className="flex gap-2">
+                                            <input 
+                                                type="password"
+                                                className="flex-grow bg-white border-none outline-none rounded p-2 text-center tracking-widest font-bold shadow-sm"
+                                                placeholder="새 비밀번호 입력"
+                                                value={newPasswordInput}
+                                                onChange={(e) => setNewPasswordInput(e.target.value)}
+                                            />
+                                            <button 
+                                                onClick={handleChangePassword}
+                                                className="px-4 py-2 neo-button text-blue-600 font-bold text-sm shrink-0"
+                                            >
+                                                변경
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col gap-2 p-3 neo-inset rounded-xl justify-center">
+                                        <span className="text-sm font-bold text-gray-700">상단 상품 목록(현황판) 표시</span>
+                                        <button 
+                                            onClick={togglePrizeList}
+                                            className={`px-4 py-2 neo-button font-bold text-sm ${showPrizeList ? 'text-blue-600' : 'text-gray-500'}`}
+                                        >
+                                            {showPrizeList ? '✅ 화면에 보임 (클릭하여 숨기기)' : '❌ 숨김 상태 (클릭하여 보이기)'}
+                                        </button>
+                                    </div>
+
+                                </div>
+                            </section>
+                        </div>
+                    ) : (
+                        <>
+                            {showPrizeList && (
+                                <div className="grid grid-cols-5 gap-1 sm:gap-2 mb-2 shrink-0 animate-fadeIn">
+                                    {prizes.map(p => {
+                                        const used = board.filter(b => b.type === p.label && b.opened).length;
+                                        const remaining = Math.max(0, p.count - used);
+                                        return (
+                                            <div key={p.id} className="p-1 sm:p-2 neo-card flex flex-col items-center justify-center text-center">
+                                                <div className={`text-[11px] sm:text-sm font-black mb-[2px] ${getRankClass(p.label)}`}>{p.label}</div>
+                                                <div className="text-[10px] sm:text-[11px] truncate w-full text-gray-600 font-bold mb-[2px]">{p.reward}</div>
+                                                <div className="text-xs sm:text-sm font-extrabold text-gray-800 bg-[#e0e5ec] neo-inset px-2 rounded-full mt-1">
+                                                    {remaining} <span className="text-[9px] sm:text-[10px] font-normal text-gray-500">/ {p.count}</span>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+
+                            <main className="flex-1 neo-card p-2 sm:p-3 min-h-0 flex flex-col animate-fadeIn">
+                                <div className="board-container flex-1 w-full h-full p-2">
+                                    {/* 잔존 이슈 #5 해결: React 인라인 스타일을 활용한 명시적인 10 Grid 분할 */}
+                                    <div 
+                                        className="grid grid-cols-10 gap-[3px] sm:gap-1 w-full h-full"
+                                        style={{ gridTemplateRows: 'repeat(10, minmax(0, 1fr))' }}
+                                    >
+                                        {board.map((item) => (
+                                            <div 
+                                                key={item.uid}
+                                                onClick={() => handlePick(item.uid)}
+                                                // 잔존 이슈 수정: 관리자 모드 시 커서 금지 효과 및 투명도 복구
+                                                className={`lottery-item ${item.opened ? 'opened' : 'closed'} ${item.isShaking ? 'animate-shake' : ''} ${isAdmin ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                            >
+                                                {item.opened ? (
+                                                    <div className="flex flex-col justify-center items-center w-full h-full p-[2px] text-center overflow-hidden">
+                                                        <div className={`font-black text-[10px] sm:text-xs md:text-sm ${getRankClass(item.type)}`}>
+                                                            {item.type}
+                                                        </div>
+                                                        {item.type !== '꽝' && (
+                                                            <div className="text-[8px] sm:text-[10px] md:text-xs font-bold text-gray-700 truncate w-full mt-[1px]">
+                                                                {item.reward}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ) : (
+                                                    <span className="text-sm sm:text-lg md:text-xl text-[#ffd700]">★</span>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </main>
+                        </>
+                    )}
+
+                    <CustomModal 
+                        isOpen={modal.isOpen} type={modal.type} title={modal.title} 
+                        message={modal.message} data={modal.data}
+                        onConfirm={modal.onConfirm} onCancel={modal.onCancel}
+                    />
+
+                    <CustomModal
+                        isOpen={authModalOpen} type="confirm" title="관리자 인증"
+                        onConfirm={handleAdminLogin}
+                        onCancel={() => { setAuthModalOpen(false); setPasswordInput(""); }}
+                    >
+                        <div className="mb-2">
+                            <label className="block text-sm font-bold text-gray-700 mb-2">비밀번호를 입력하세요</label>
+                            <input 
+                                type="password" 
+                                className="w-full p-3 neo-inset rounded-lg border-none outline-none text-center tracking-widest text-lg font-bold"
+                                value={passwordInput} onChange={(e) => setPasswordInput(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleAdminLogin()} autoFocus
+                            />
+                        </div>
+                    </CustomModal>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
