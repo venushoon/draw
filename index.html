@@ -187,13 +187,14 @@ dialog{color:var(--ink)}
 textarea.field{min-height:300px;resize:vertical;line-height:1.7}
 .chk{display:flex;align-items:center;gap:12px;min-height:48px;font-weight:700;cursor:pointer}
 .chk input{width:24px;height:24px;accent-color:var(--ink);flex:none}
-.logs li{display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;align-items:center;gap:4px 12px;padding:8px 0;border-bottom:1px solid #d5d9e8}
+.logs li{display:grid;grid-template-columns:52px minmax(0,1fr) auto 96px auto;align-items:center;gap:4px 12px;padding:8px 0;border-bottom:1px solid #d5d9e8}
 .logs .r{font-weight:800;font-size:18px;color:var(--c)}
+.logs .btn{grid-column:5}.logs .chk{gap:8px;min-height:44px}
 .logs .tm{color:var(--soft);font-size:14px;font-variant-numeric:tabular-nums}
 @media (max-width:560px){
   .prow{grid-template-columns:40px minmax(0,1fr) 44px;row-gap:6px;padding:10px 0;border-bottom:1px solid #d5d9e8}
   .prow .num{grid-column:2;grid-row:2}.prow .x{grid-column:3;grid-row:1}
-  .tabs button{padding:0 11px}.logs li{grid-template-columns:44px minmax(0,1fr) auto}.logs .tm{grid-column:2;grid-row:2}.logs .btn{grid-column:3;grid-row:1/3}
+  .tabs button{padding:0 11px}.logs li{grid-template-columns:44px minmax(0,1fr) auto}.logs .tm{grid-column:2;grid-row:2}.logs .btn{grid-column:3;grid-row:1}.logs .chk{grid-column:3;grid-row:2}
 }
 </style>
 </head>
@@ -258,7 +259,8 @@ textarea.field{min-height:300px;resize:vertical;line-height:1.7}
 
     <section role="tabpanel" id="p-logs" aria-labelledby="tab-logs" hidden>
       <div class="line" id="endRow"><button class="btn" id="end"></button><span class="note" id="endNote"></span></div>
-      <div class="line" style="justify-content:space-between"><label class="chk"><input type="checkbox" id="onlyWin">당첨만 보기</label><button class="btn" id="csv">엑셀용 파일로 저장</button></div>
+      <div class="line" style="justify-content:space-between"><span class="line" style="margin:0"><label class="chk"><input type="checkbox" id="onlyWin">당첨만 보기</label><label class="chk"><input type="checkbox" id="onlyDue">아직 안 준 것만 보기</label></span><button class="btn" id="csv">엑셀용 파일로 저장</button></div>
+      <p class="sum" id="giveN" role="status"></p>
       <p class="note" id="noLogs">아직 뽑은 쪽지가 없습니다.</p>
       <ol class="logs" id="logs"></ol>
     </section>
@@ -325,7 +327,7 @@ function build(d){
   const prizes=d.prizes.map((p,i)=>({id:p.id,label:`${i+1}등`,name:p.name,count:p.count})).filter(p=>p.count>0);
   const ids=prizes.flatMap(p=>Array(p.count).fill(p.id));
   while(ids.length<d.size)ids.push(0);
-  return {prizes,cells:shuffle(ids).map(p=>({p,o:0,t:0,who:''})),end:0};   // end = 남은 쪽지를 모두 열어 본 시각(0이면 아직)
+  return {prizes,cells:shuffle(ids).map(p=>({p,o:0,t:0,g:0,who:''})),end:0};   // end = 남은 쪽지를 모두 열어 본 시각(0이면 아직)
 }
 /* 저장된 값을 믿지 않고 하나씩 확인해 옮긴다. 쓸 수 없는 값은 기본값으로 둔다. */
 function cleanRoom(x,s){
@@ -338,7 +340,7 @@ function cleanRoom(x,s){
   const b=x.board;
   if(b&&Array.isArray(b.prizes)&&Array.isArray(b.cells)&&b.cells.length>=MIN&&b.cells.length<=MAX){
     const ps=b.prizes.filter(p=>p&&p.id>0&&typeof p.label==='string').map(p=>({id:p.id,label:str(p.label,10),name:str(p.name),count:0}));
-    const cells=b.cells.map(c=>{const q=ps.find(p=>c&&p.id===c.p);if(q)q.count++;return {p:q?q.id:0,o:int(c&&c.o,0,1e6),t:int(c&&c.t,0,1e15),who:str(c&&c.who)}});
+    const cells=b.cells.map(c=>{const q=ps.find(p=>c&&p.id===c.p);if(q)q.count++;return {p:q?q.id:0,o:int(c&&c.o,0,1e6),t:int(c&&c.t,0,1e15),g:q&&c.o&&c.g?1:0,who:str(c&&c.who)}});
     s.board={prizes:ps.filter(p=>p.count),cells,end:int(b.end,0,1e15)};
   }
   if(typeof x.lose==='string')s.lose=str(x.lose);
@@ -648,7 +650,7 @@ function tally(){
 }
 $('make').onclick=()=>{
   const n=S.board.cells.filter(c=>c.o).length, go=()=>{S.board=build(S.draft);S.turn=0;focusAt=0;save();admin(false)};
-  n?ask('새 판을 만들까요?',`지금 판에서 뽑은 ${n}장의 기록이 지워집니다. 필요하면 먼저 '뽑은 기록'에서 파일로 저장하세요.`,'새 판 만들기',go):go();
+  n?ask('새 판을 만들까요?',`지금 판에서 뽑은 ${n}장의 기록이 지워집니다. 필요하면 먼저 '뽑은 기록'에서 파일로 저장하세요.${given()&&given()<wins().length?` 아직 안 준 상품이 ${wins().length-given()}개 있습니다.`:''}`,'새 판 만들기',go):go();
 };
 
 function parseNames(t){
@@ -664,22 +666,28 @@ function nameN(){$('nameN').textContent=S.names.length?`${S.names.length}명`:'�
 $('names').oninput=()=>{const now=S.names[S.turn];S.names=parseNames($('names').value);S.turn=Math.max(0,S.names.indexOf(now));save();nameN()};
 
 const when=t=>{if(!t)return '시각 없음';const d=new Date(t),z=n=>String(n).padStart(2,'0');return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
-const logs=()=>S.board.cells.map((c,i)=>({c,i,r:result(c)})).filter(x=>x.c.o&&(!$('onlyWin').checked||x.r.p)).sort((a,b)=>b.c.o-a.c.o);
+/* g = 상품을 건넸는지 */
+const wins=()=>S.board.cells.filter(c=>c.o&&c.p), given=()=>wins().filter(c=>c.g).length;
+function giveSum(){const n=wins().length,k=given();$('giveN').hidden=!n;$('giveN').textContent=k===n?`당첨 ${n}장의 상품을 모두 전달했습니다.`:`당첨 ${n}장 중 ${k}장 전달함, ${n-k}장 남음`}
+const logs=()=>S.board.cells.map((c,i)=>({c,i,r:result(c)})).filter(x=>x.c.o&&(!$('onlyWin').checked||x.r.p)&&(!$('onlyDue').checked||x.r.p&&!x.c.g)).sort((a,b)=>b.c.o-a.c.o);
 function fillLogs(){
   const left=leftIn(S), end=S.board.end>0; $('endRow').hidden=!left; $('end').textContent=end?'다시 덮고 이어서 뽑기':'남은 쪽지 모두 열어 보기';
   $('endNote').textContent=end?`남은 ${left}장을 열어 두어 더 뽑을 수 없습니다.`:`남은 ${left}장에 무엇이 있었는지 판에서 보여 줍니다.`;
-  const L=logs(); $('noLogs').hidden=L.length>0; $('noLogs').textContent=S.board.cells.some(c=>c.o)?'당첨된 쪽지가 아직 없습니다.':'아직 뽑은 쪽지가 없습니다.'; $('csv').disabled=!L.length;
+  const L=logs(); $('noLogs').hidden=L.length>0; $('noLogs').textContent=!S.board.cells.some(c=>c.o)?'아직 뽑은 쪽지가 없습니다.':wins().length?'아직 안 준 상품이 없습니다.':'당첨된 쪽지가 아직 없습니다.'; $('csv').disabled=!L.length; giveSum();
   $('logs').replaceChildren(...L.map(({c,i,r})=>{
     const li=el('li'), b=el('button','btn','되돌리기'); li.style.setProperty('--c',r.color);
     b.setAttribute('aria-label',`${i+1}번 되돌리기`);
     b.onclick=()=>ask(`${i+1}번 쪽지를 되돌릴까요?`,`${c.who?c.who+'의 ':''}${r.label} 기록을 지우고 쪽지를 다시 붙입니다. ${S.board.end?'열어 둔 남은 쪽지도 다시 덮고, ':'위치를 알 수 없도록 '}남은 쪽지끼리 자리를 섞습니다.`,'되돌리기',()=>{undo(i);fillLogs()});
     const what=el('span'); what.append(`${i+1}번 `); if(c.who)what.append(el('b','',c.who),' '); if(r.p)what.append(r.name);
-    li.append(el('span','r',r.label),what,el('span','tm',when(c.t)),b); return li;
+    li.append(el('span','r',r.label),what,el('span','tm',when(c.t)));
+    if(r.p){const l=el('label','chk'),x=el('input'); x.type='checkbox'; x.checked=!!c.g; x.setAttribute('aria-label',`${i+1}번 ${r.name} 전달함`);
+      x.onchange=()=>{c.g=x.checked?1:0;save();giveSum()}; l.append(x,'전달함'); li.append(l)}   // 잘못 눌렀을 때 바로 풀 수 있게 줄은 그대로 둔다
+    li.append(b); return li;
   }));
 }
 function undo(i){
   const cs=S.board.cells, w=S.names.indexOf(cs[i].who); if(w>=0)S.turn=w;
-  Object.assign(cs[i],{o:0,t:0,who:''});
+  Object.assign(cs[i],{o:0,t:0,g:0,who:''});
   cover();
 }
 /* 남은 쪽지를 모두 덮고 자리를 섞는다 */
@@ -694,10 +702,10 @@ $('end').onclick=()=>{
     if(!still.matches)$('grid').querySelectorAll('.peek').forEach((b,k)=>b.animate([{transform:'scaleY(.4)',transformOrigin:'50% 0'},{transform:'none',transformOrigin:'50% 0'}],{duration:280,delay:Math.min(k*25,900),fill:'backwards',easing:'cubic-bezier(.2,.8,.3,1)'}));
   });
 };
-$('onlyWin').onchange=fillLogs;
+$('onlyWin').onchange=$('onlyDue').onchange=fillLogs;
 $('csv').onclick=()=>{
   const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`};
-  const rows=[['순서','번호','이름','결과','상품','시각'],...logs().reverse().map(({c,i,r},k)=>[k+1,i+1,c.who,r.label,r.p?r.name:'',c.t?when(c.t):''])];
+  const rows=[['순서','번호','이름','결과','상품','시각','전달'],...logs().reverse().map(({c,i,r},k)=>[k+1,i+1,c.who,r.label,r.p?r.name:'',c.t?when(c.t):'',r.p?(c.g?'전달함':'아직'):''])];
   const a=el('a'), d=new Date(); a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));
   a.download=`종이뽑기_${S.rest.length?S.name.replace(/[\\/:*?"<>|]/g,'_')+'_':''}${d.getMonth()+1}월${d.getDate()}일.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 };
