@@ -26,7 +26,7 @@
 html{min-height:100%;background:var(--wall) repeating-linear-gradient(0deg,var(--wall-line) 0 2px,transparent 2px 46px);-webkit-text-size-adjust:100%}
 html::before{content:"";position:fixed;inset:0;z-index:-1;background:repeating-linear-gradient(90deg,var(--wall-line) 0 2px,transparent 2px 46px)}
 body{margin:0;color:var(--ink);font:500 16px/1.5 var(--body);word-break:keep-all;overflow-wrap:anywhere}
-button,input,textarea{font:inherit;color:inherit}
+button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 h1,h2,p,ul,ol{margin:0;padding:0}
 ul,ol{list-style:none}
@@ -53,6 +53,7 @@ h1{font:400 32px/1.15 var(--display);color:var(--red);margin-right:auto}
 .turn{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--ink);color:#fff;font-weight:700}
 .turn b{font-weight:800;font-size:20px;color:var(--card)}
 .tools{display:flex;gap:8px}
+#cls{min-width:0;padding-right:8px}#cls span{max-width:8em;overflow:hidden;text-overflow:ellipsis}#cls svg{flex:none}
 
 .prizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px;align-content:start}
 .prizes li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;min-height:32px;padding-right:9px;background:#fff;border-radius:3px;overflow:hidden}
@@ -104,7 +105,7 @@ h1{font:400 32px/1.15 var(--display);color:var(--red);margin-right:auto}
   h1{font-size:23px}.head{gap:8px 6px;padding:2px 0 0}.tools{gap:6px}.tools .btn:not(.icon){padding:0 12px}
   .prizes{grid-template-columns:1fr 1fr}
   .prizes li{gap:6px}.prizes .r{min-width:36px;font-size:15px;padding:0 5px}.prizes .n,.prizes .k{font-size:14px}.prizes i{display:none}
-  .head .turn{order:3;flex:1}.head .left-n{order:4;padding:0 4px}
+  .head .turn{order:3;flex:1}.head .left-n{order:4;padding:0 4px}#cls{order:3;padding:0 4px 0 12px}#cls span{max-width:6em}
 }
 @media (max-height:480px){
   #play{padding:6px}.card{padding:10px 13px 14px;gap:6px 12px}h1{font-size:24px}.head{flex-wrap:nowrap}
@@ -148,11 +149,11 @@ dialog{color:var(--ink)}
 .field{width:100%;min-height:46px;padding:8px 12px;border:2px solid #8b94bd;border-radius:6px;background:#fff}
 .field:focus{border-color:var(--ink);outline:2px solid var(--ink);outline-offset:0}
 .err{color:var(--red);font-weight:700}
-#nameList{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin-top:12px}
-#nameList button{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:46px;padding:0 10px;border:2px solid #c3c9e0;border-radius:6px;background:#fff;font-weight:700;text-align:left}
-#nameList button[aria-current]{border-color:var(--ink);background:var(--card)}
-#nameList small{font-weight:700;color:var(--soft);white-space:nowrap}
-#nameList button[aria-current] small{color:var(--ink)}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin-top:12px}
+.picks button{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:46px;padding:0 10px;border:2px solid #c3c9e0;border-radius:6px;background:#fff;font-weight:700;text-align:left}
+.picks button[aria-current]{border-color:var(--ink);background:var(--card)}
+.picks small{font-weight:700;color:var(--soft);white-space:nowrap}
+.picks button[aria-current] small{color:var(--ink)}
 
 /* ===== 설정 ===== */
 #admin{max-width:900px;margin:0 auto;padding:14px}
@@ -179,6 +180,8 @@ dialog{color:var(--ink)}
 .sum{font-weight:700;margin-bottom:4px}
 .note{color:var(--soft)}
 .go{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:18px}
+#roomBar{padding-bottom:16px;border-bottom:1px solid #d5d9e8}
+#room{flex:1 1 140px;width:auto;max-width:280px;font-weight:700}
 textarea.field{min-height:300px;resize:vertical;line-height:1.7}
 .chk{display:flex;align-items:center;gap:12px;min-height:48px;font-weight:700;cursor:pointer}
 .chk input{width:24px;height:24px;accent-color:var(--ink);flex:none}
@@ -199,6 +202,7 @@ textarea.field{min-height:300px;resize:vertical;line-height:1.7}
   <div class="card" id="card">
     <div class="head">
       <h1>추억의 종이 뽑기</h1>
+      <button class="btn" id="cls" hidden><span id="clsName"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
       <span class="left-n" id="leftN"></span>
       <button class="turn" id="turn" hidden>차례 <b id="turnName"></b></button>
       <div class="tools">
@@ -218,6 +222,11 @@ textarea.field{min-height:300px;resize:vertical;line-height:1.7}
 <main id="admin" hidden>
   <div class="sheet">
     <header><h1>설정</h1><button class="btn" id="unset">판으로 돌아가기</button></header>
+    <div class="line" id="roomBar">
+      <label for="room">반</label><select class="field" id="room"></select>
+      <button class="btn" id="roomAdd">반 추가</button><button class="btn" id="roomName">이름 바꾸기</button><button class="btn" id="roomDel">지우기</button>
+      <span class="note" id="roomNote">반마다 판, 상품, 명단, 뽑은 기록을 따로 둘 수 있습니다.</span>
+    </div>
     <div class="tabs" role="tablist" id="tabs">
       <button role="tab" id="tab-make" aria-controls="p-make">판 만들기</button>
       <button role="tab" id="tab-names" aria-controls="p-names">명단</button>
@@ -280,11 +289,15 @@ textarea.field{min-height:300px;resize:vertical;line-height:1.7}
 
 <dialog class="box" id="lock"><form id="lockForm"><h2><label for="pw">설정 비밀번호</label></h2><input class="field" id="pw" type="password" autocomplete="off"><p class="err" id="pwErr" role="alert" style="margin-top:8px"></p><div class="row"><button type="button" class="btn" id="lockNo">취소</button><button class="btn main">설정 열기</button></div></form></dialog>
 
-<dialog class="box" id="who2" style="width:min(94vw,720px)"><h2>누가 뽑을 차례인가요?</h2><p class="note">이름 옆 숫자는 이 판에서 뽑은 횟수입니다.</p><div class="row" style="margin-top:12px;justify-content:flex-start"><button class="btn" id="skip">다음 사람으로 넘기기</button><button class="btn" id="whoNo">닫기</button></div><div id="nameList"></div></dialog>
+<dialog class="box" id="who2" style="width:min(94vw,720px)"><h2>누가 뽑을 차례인가요?</h2><p class="note">이름 옆 숫자는 이 판에서 뽑은 횟수입니다.</p><div class="row" style="margin-top:12px;justify-content:flex-start"><button class="btn" id="skip">다음 사람으로 넘기기</button><button class="btn" id="whoNo">닫기</button></div><div id="nameList" class="picks"></div></dialog>
+
+<dialog class="box" id="pickRoom" style="width:min(94vw,560px)"><h2>어느 반이 뽑나요?</h2><div id="roomList" class="picks"></div><div class="row"><button class="btn" id="pickNo">닫기</button></div></dialog>
+
+<dialog class="box" id="rm"><form id="rmForm"><h2><label for="rmName" id="rmT"></label></h2><p class="note" id="rmNote" style="margin-bottom:10px"></p><input class="field" id="rmName" maxlength="20" autocomplete="off"><p class="err" id="rmErr" role="alert" style="margin-top:8px"></p><div class="row"><button type="button" class="btn" id="rmNo">취소</button><button class="btn main" id="rmYes"></button></div></form></dialog>
 
 <script>
 'use strict';
-const $=id=>document.getElementById(id), KEY='draw:v1', MAX=100, MIN=4, MAXP=8;
+const $=id=>document.getElementById(id), KEY='draw:v1', MAX=100, MIN=4, MAXP=8, MAXR=20;
 const RANK=['#c8161d','#a8450a','#1a7438','#1f55c0','#7a2fb0','#0b6a7d','#a21e6b','#6b4a10'], GRAY='#5f5a48';
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
 const int=(v,lo,hi,d=lo)=>{const n=parseInt(v,10);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):d};
@@ -293,14 +306,17 @@ const still=matchMedia('(prefers-reduced-motion: reduce)');
 
 /* ---------- 저장 ----------
    board = 지금 걸려 있는 판(만들 때의 상품과 쪽지), draft = 설정에서 고치는 중인 값.
-   둘을 나눠 두어야 설정만 고쳤을 때 남은 상품 수가 실제 판과 어긋나지 않는다. */
+   둘을 나눠 두어야 설정만 고쳤을 때 남은 상품 수가 실제 판과 어긋나지 않는다.
+   지금 고른 반의 값(ROOM)은 S에 바로 두고, 나머지 반은 S.rest에 넣어 둔다. 반을 바꾸면 서로 맞바꾼다. */
+const ROOM=['id','name','board','draft','lose','names','turn'];
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}};
 function save(){
   try{localStorage.setItem(KEY,JSON.stringify(S));$('noSave').hidden=true}catch{$('noSave').hidden=false}
 }
 const total=d=>d.prizes.reduce((s,p)=>s+p.count,0);
-const base=()=>({board:null,draft:{size:100,prizes:[['큰 선물',1],['중간 선물',2],['작은 선물',5],['간식',10],['칭찬 스티커',20]].map(([name,count],i)=>({id:i+1,name,count}))},
-  lose:'다음 기회에',names:[],turn:0,pw:'0000',list:true,sound:true,auto:false});
+const fresh=()=>({id:1,name:'1반',board:null,draft:{size:100,prizes:[['큰 선물',1],['중간 선물',2],['작은 선물',5],['간식',10],['칭찬 스티커',20]].map(([name,count],i)=>({id:i+1,name,count}))},
+  lose:'다음 기회에',names:[],turn:0});
+const base=()=>({...fresh(),rest:[],pw:'0000',list:true,sound:true,auto:false});
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function build(d){
   const prizes=d.prizes.map((p,i)=>({id:p.id,label:`${i+1}등`,name:p.name,count:p.count})).filter(p=>p.count>0);
@@ -309,8 +325,8 @@ function build(d){
   return {prizes,cells:shuffle(ids).map(p=>({p,o:0,t:0,who:''}))};
 }
 /* 저장된 값을 믿지 않고 하나씩 확인해 옮긴다. 쓸 수 없는 값은 기본값으로 둔다. */
-function clean(x){
-  const s=base(); if(!x||typeof x!=='object')return s;
+function cleanRoom(x,s){
+  s.id=int(x.id,1,1e9); s.name=str(x.name,20).trim()||s.id+'반';
   const d=x.draft;
   if(d&&Array.isArray(d.prizes)){
     const seen=new Set(), ps=d.prizes.filter(p=>p&&p.id>0&&!seen.has(p.id)&&seen.add(p.id)).slice(0,MAXP).map(p=>({id:int(p.id,1,1e9),name:str(p.name),count:int(p.count,0,MAX)}));
@@ -325,6 +341,12 @@ function clean(x){
   if(typeof x.lose==='string')s.lose=str(x.lose);
   if(Array.isArray(x.names))s.names=x.names.map(n=>str(n)).filter(Boolean).slice(0,200);
   s.turn=int(x.turn,0,Math.max(0,s.names.length-1));
+  return s;
+}
+function clean(x){
+  const s=base(); if(!x||typeof x!=='object')return s;
+  cleanRoom(x,s);
+  if(Array.isArray(x.rest))for(const y of x.rest.slice(0,MAXR-1)){if(!y||typeof y!=='object')continue;const q=cleanRoom(y,fresh());if(q.id!==s.id&&!s.rest.some(o=>o.id===q.id))s.rest.push(q)}
   if(typeof x.pw==='string'&&x.pw)s.pw=x.pw;
   for(const k of ['list','sound','auto'])if(typeof x[k]==='boolean')s[k]=x[k];
   return s;
@@ -344,7 +366,7 @@ function fromOld(){
 }
 function load(){
   const s=clean(read(KEY)||fromOld());
-  if(!s.board){if(total(s.draft)>s.draft.size)s.draft=base().draft;s.board=build(s.draft)}
+  for(const q of [s,...s.rest])if(!q.board){if(total(q.draft)>q.draft.size)q.draft=fresh().draft;q.board=build(q.draft)}
   return s;
 }
 let S=load();
@@ -400,6 +422,7 @@ function fit(){
 function head(){
   const left=S.board.cells.filter(c=>!c.o).length;
   $('leftN').textContent=left?`${left}장 남음`:'모두 뽑음'; $('done').hidden=left>0;
+  $('cls').hidden=!S.rest.length; $('clsName').textContent=S.name; $('cls').setAttribute('aria-label',`지금 반 ${S.name}, 바꾸기`);
   $('turn').hidden=!S.names.length||!left; $('turnName').textContent=S.names[S.turn]||'';
   $('turn').setAttribute('aria-label',`지금 차례 ${S.names[S.turn]||''}, 바꾸기`);
   $('snd').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/>'+(S.sound?'<path d="M16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>':'<path d="M17 9.5l5 5M22 9.5l-5 5"/>')+'</svg>';
@@ -509,6 +532,18 @@ function turnTo(i){S.turn=i;save();head();$('who2').close()}
 $('skip').onclick=()=>turnTo((S.turn+1)%S.names.length);
 $('whoNo').onclick=()=>$('who2').close();
 
+/* ---------- 반 ---------- */
+const rooms=()=>[S,...S.rest].sort((a,b)=>a.id-b.id), leftIn=q=>q.board.cells.filter(c=>!c.o).length;
+function moveTo(id){
+  const k=S.rest.findIndex(q=>q.id===id); if(k<0)return;
+  const next=S.rest[k], now={}; ROOM.forEach(f=>{now[f]=S[f];S[f]=next[f]}); S.rest[k]=now; focusAt=0; save();
+}
+$('cls').onclick=()=>{
+  $('roomList').replaceChildren(...rooms().map(q=>{const b=el('button'),n=leftIn(q);b.append(el('span','',q.name),el('small','',n?`${n}장 남음`:'모두 뽑음'));if(q===S)b.setAttribute('aria-current','true');b.onclick=()=>{moveTo(q.id);$('pickRoom').close();render()};return b}));
+  $('pickRoom').showModal(); $('roomList').querySelector('[aria-current]').focus();
+};
+$('pickNo').onclick=()=>$('pickRoom').close();
+
 /* ---------- 위쪽 버튼 ---------- */
 $('snd').onclick=()=>{S.sound=!S.sound;save();head()};
 const root=document.documentElement, fsOn=root.requestFullscreen||root.webkitRequestFullscreen;
@@ -534,7 +569,37 @@ $('lockForm').onsubmit=e=>{
 const TABS=['make','names','logs','etc'];
 function admin(on){$('play').hidden=on;$('admin').hidden=!on;scrollTo(0,0);if(on){tab('make');$('tab-make').focus()}else{render();$('set').focus()}}
 $('unset').onclick=()=>admin(false);
+const nowTab=()=>TABS.find(t=>$('tab-'+t).tabIndex===0);
+function fillRooms(){
+  const many=S.rest.length>0;
+  $('room').replaceChildren(...rooms().map(q=>{const o=el('option','',q.name);o.value=q.id;o.selected=q===S;return o}));
+  for(const k of ['room','roomName','roomDel'])$(k).hidden=!many;
+  $('roomBar').querySelector('label').hidden=!many; $('roomNote').hidden=many; $('roomAdd').hidden=S.rest.length>=MAXR-1;
+}
+$('room').onchange=()=>{moveTo(Number($('room').value));tab(nowTab())};
+/* 반 이름 창: 추가와 이름 바꾸기에 함께 쓴다 */
+let named=null;
+function nameRoom(title,note,label,v,self,f){
+  $('rmT').textContent=title; $('rmNote').textContent=note; $('rmYes').textContent=label; $('rmName').value=v; $('rmErr').textContent='';
+  named=n=>{if(!n)return '반 이름을 적어 주세요.';if(rooms().some(q=>q!==self&&q.name===n))return '같은 이름의 반이 이미 있습니다.';f(n)}; $('rm').showModal(); $('rmName').select();
+}
+$('rmForm').onsubmit=e=>{e.preventDefault();const bad=named&&named($('rmName').value.trim());if(bad){$('rmErr').textContent=bad;$('rmName').focus();return}$('rm').close();tab(nowTab())};
+$('rmNo').onclick=()=>$('rm').close();
+$('roomAdd').onclick=()=>{
+  let n=1; while(rooms().some(q=>q.name===n+'반'))n++;
+  nameRoom('새 반 이름',`상품 구성은 지금 반과 같게 시작하고, 명단은 비어 있습니다.`+(S.rest.length?'':` 지금 쓰던 판은 그대로 남습니다(이름은 '${S.name}', 나중에 바꿀 수 있음).`),'반 추가',n+'반',null,name=>{
+    const q={...fresh(),id:Math.max(...rooms().map(o=>o.id))+1,name,lose:S.lose,draft:JSON.parse(JSON.stringify(S.draft))};
+    if(total(q.draft)>q.draft.size)q.draft=fresh().draft;
+    q.board=build(q.draft); S.rest.push(q); moveTo(q.id);
+  });
+};
+$('roomName').onclick=()=>nameRoom('반 이름 바꾸기','','바꾸기',S.name,S,n=>{S.name=n;save()});
+$('roomDel').onclick=()=>{
+  const n=S.board.cells.length-leftIn(S), id=S.id;
+  ask('이 반을 지울까요?',`'${S.name}'의 판과 명단${n?`, 뽑은 ${n}장의 기록`:''}이 모두 지워지고 되돌릴 수 없습니다. 다른 반은 그대로입니다.`,'지우기',()=>{moveTo(rooms().find(q=>q.id!==id).id);S.rest=S.rest.filter(q=>q.id!==id);save();tab(nowTab())});
+};
 function tab(k){
+  fillRooms();
   TABS.forEach(t=>{const on=t===k;$('tab-'+t).setAttribute('aria-selected',on);$('tab-'+t).tabIndex=on?0:-1;$('p-'+t).hidden=!on});
   ({make:fillMake,names:fillNames,logs:fillLogs,etc:fillEtc})[k]();
 }
@@ -615,7 +680,7 @@ $('csv').onclick=()=>{
   const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`};
   const rows=[['순서','번호','이름','결과','상품','시각'],...logs().reverse().map(({c,i,r},k)=>[k+1,i+1,c.who,r.label,r.p?r.name:'',c.t?when(c.t):''])];
   const a=el('a'), d=new Date(); a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(q).join(',')).join('\r\n')],{type:'text/csv'}));
-  a.download=`종이뽑기_${d.getMonth()+1}월${d.getDate()}일.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  a.download=`종이뽑기_${S.rest.length?S.name.replace(/[\\/:*?"<>|]/g,'_')+'_':''}${d.getMonth()+1}월${d.getDate()}일.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 };
 
 function fillEtc(){$('optList').checked=S.list;$('optAuto').checked=S.auto;$('newPw').value='';$('pwMsg').textContent='';$('pwBase').hidden=S.pw!=='0000'}
@@ -628,7 +693,7 @@ addEventListener('resize',()=>{if(!$('play').hidden&&!cur)render()});
 /* 글꼴이 늦게 도착하면 글자 폭이 달라지므로 다시 맞춘다 */
 if(document.fonts&&document.fonts.addEventListener)document.fonts.addEventListener('loadingdone',()=>{if(cur)shrink();else if(!$('play').hidden)render()});
 /* 같은 브라우저의 다른 탭에서 바뀌면 따라간다(오래된 탭이 새 기록을 덮지 않게) */
-addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;S=load();if(cur){cur.again=true;$('ticket').close()}$('admin').hidden?render():tab(TABS.find(t=>$('tab-'+t).tabIndex===0))});
+addEventListener('storage',e=>{if(e.key!==KEY||!e.newValue)return;S=load();for(const d of ['who2','pickRoom','ask','rm'])$(d).close();if(cur){cur.again=true;$('ticket').close()}$('admin').hidden?render():tab(nowTab())});
 save(); render();
 </script>
 </body>
