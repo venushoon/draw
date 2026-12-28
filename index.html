@@ -74,9 +74,11 @@ h1{font:400 32px/1.15 var(--display);color:var(--red);margin-right:auto}
 .t{position:relative;min-width:0;padding:0;border:0;border-radius:2px;background:var(--p);color:var(--ink);font:400 var(--fs)/1 var(--display);
   box-shadow:inset 0 -4px 0 rgba(27,42,107,.14),0 2px 0 rgba(120,80,0,.45)}
 .t::before{content:"";position:absolute;z-index:1;left:50%;top:calc(var(--tear)*.35);width:var(--st);height:max(2px,calc(var(--st)*.08));margin-left:calc(var(--st)/-2);background:#6d7285;border-radius:1px;box-shadow:0 1px 0 rgba(255,255,255,.6)}
-@media(hover:hover){.t:not(.o):hover{transform:translateY(2px) rotate(-1.2deg);box-shadow:inset 0 -4px 0 rgba(27,42,107,.14),0 5px 6px rgba(90,60,0,.45);z-index:2}}
+@media(hover:hover){.t:not(.o,.peek):hover{transform:translateY(2px) rotate(-1.2deg);box-shadow:inset 0 -4px 0 rgba(27,42,107,.14),0 5px 6px rgba(90,60,0,.45);z-index:2}}
 /* 뜯은 자리: 위쪽에 찢긴 조각과 호치키스 심만 남는다 */
-.t.o{background:var(--slot);box-shadow:inset 0 0 0 1px var(--slot-line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:var(--tear) 2px 2px;overflow:hidden}
+.t.o,.t.peek{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:var(--tear) 2px 2px;overflow:hidden}
+.t.o{background:var(--slot);box-shadow:inset 0 0 0 1px var(--slot-line)}
+.t.peek{background:#fff;box-shadow:inset 0 0 0 3px var(--p),0 2px 0 rgba(120,80,0,.45)}
 .t.o::after{content:"";position:absolute;left:0;right:0;top:0;height:var(--tear);background:var(--p);clip-path:polygon(0 0,100% 0,100% 55%,93% 90%,86% 50%,78% 85%,69% 60%,60% 100%,52% 55%,43% 88%,35% 60%,27% 95%,18% 55%,9% 85%,0 50%)}
 .t .rk{font:800 var(--rs)/1.15 var(--body);padding-top:.16em;color:var(--c)}
 .grid.big .rk{font:400 var(--rs)/1 var(--display);padding-top:0}
@@ -213,7 +215,7 @@ textarea.field{min-height:300px;resize:vertical;line-height:1.7}
     </div>
     <ul class="prizes" id="prizes" aria-label="남은 상품"></ul>
     <div class="gridbox" id="gridbox">
-      <p class="done" id="done" hidden>쪽지를 모두 뽑았습니다. 설정에서 새 판을 만들 수 있습니다.</p>
+      <p class="done" id="done" hidden></p>
       <div class="grid" id="grid" role="group" aria-label="쪽지"></div>
     </div>
   </div>
@@ -255,6 +257,7 @@ textarea.field{min-height:300px;resize:vertical;line-height:1.7}
     </section>
 
     <section role="tabpanel" id="p-logs" aria-labelledby="tab-logs" hidden>
+      <div class="line" id="endRow"><button class="btn" id="end"></button><span class="note" id="endNote"></span></div>
       <div class="line" style="justify-content:space-between"><label class="chk"><input type="checkbox" id="onlyWin">당첨만 보기</label><button class="btn" id="csv">엑셀용 파일로 저장</button></div>
       <p class="note" id="noLogs">아직 뽑은 쪽지가 없습니다.</p>
       <ol class="logs" id="logs"></ol>
@@ -322,7 +325,7 @@ function build(d){
   const prizes=d.prizes.map((p,i)=>({id:p.id,label:`${i+1}등`,name:p.name,count:p.count})).filter(p=>p.count>0);
   const ids=prizes.flatMap(p=>Array(p.count).fill(p.id));
   while(ids.length<d.size)ids.push(0);
-  return {prizes,cells:shuffle(ids).map(p=>({p,o:0,t:0,who:''}))};
+  return {prizes,cells:shuffle(ids).map(p=>({p,o:0,t:0,who:''})),end:0};   // end = 남은 쪽지를 모두 열어 본 시각(0이면 아직)
 }
 /* 저장된 값을 믿지 않고 하나씩 확인해 옮긴다. 쓸 수 없는 값은 기본값으로 둔다. */
 function cleanRoom(x,s){
@@ -336,7 +339,7 @@ function cleanRoom(x,s){
   if(b&&Array.isArray(b.prizes)&&Array.isArray(b.cells)&&b.cells.length>=MIN&&b.cells.length<=MAX){
     const ps=b.prizes.filter(p=>p&&p.id>0&&typeof p.label==='string').map(p=>({id:p.id,label:str(p.label,10),name:str(p.name),count:0}));
     const cells=b.cells.map(c=>{const q=ps.find(p=>c&&p.id===c.p);if(q)q.count++;return {p:q?q.id:0,o:int(c&&c.o,0,1e6),t:int(c&&c.t,0,1e15),who:str(c&&c.who)}});
-    s.board={prizes:ps.filter(p=>p.count),cells};
+    s.board={prizes:ps.filter(p=>p.count),cells,end:int(b.end,0,1e15)};
   }
   if(typeof x.lose==='string')s.lose=str(x.lose);
   if(Array.isArray(x.names))s.names=x.names.map(n=>str(n)).filter(Boolean).slice(0,200);
@@ -394,12 +397,12 @@ let cols=10, showSub=true, focusAt=0, cur=null;
 function paint(i){
   const c=S.board.cells[i], b=$('grid').children[i], row=Math.floor(i/cols)%3;
   b.className=`t c${row}`; b.textContent=''; b.tabIndex=i===focusAt?0:-1;
-  if(!c.o){b.textContent=i+1;b.setAttribute('aria-label',`${i+1}번 쪽지`);return}
-  b.classList.add('o');
+  if(!c.o&&!S.board.end){b.textContent=i+1;b.setAttribute('aria-label',`${i+1}번 쪽지`);return}
+  b.classList.add(c.o?'o':'peek');
   if(cur&&cur.i===i&&!cur.again){b.setAttribute('aria-label',`${i+1}번, 펼치는 중`);return}
   const r=result(c), k=el('span','rk',r.label); k.style.setProperty('--c',r.color); b.append(k);
   const sub=c.who||(r.p?r.name:''); if(showSub&&sub)b.append(el('span','sub',sub));
-  b.setAttribute('aria-label',`${i+1}번, ${r.label} ${r.name}${c.who?', '+c.who:''}, 다시 보기`);
+  b.setAttribute('aria-label',`${i+1}번, ${r.label} ${r.name}${c.who?', '+c.who:''}, ${c.o?'다시 보기':'뽑지 않은 쪽지'}`);
 }
 /* 화면 크기와 쪽지 수에 맞춰 줄 수를 정한다. 손가락으로 누르기 어려울 만큼 작아지면 아래로 스크롤한다. */
 function fit(){
@@ -420,10 +423,11 @@ function fit(){
   px('--gap',gap); px('--fs',Math.min(w*.46,h*.5,64)); const rs=Math.max(15,Math.min(w*.36,(h-10)*(showSub?.42:.56),56)); px('--rs',rs); g.classList.toggle('big',rs>=34); px('--st',Math.min(w*.3,44)); px('--tear',Math.max(9,Math.min(h*.13,24))); px('--ss',Math.max(11,Math.min(w*.17,h*.21,24)));
 }
 function head(){
-  const left=S.board.cells.filter(c=>!c.o).length;
-  $('leftN').textContent=left?`${left}장 남음`:'모두 뽑음'; $('done').hidden=left>0;
+  const left=leftIn(S), end=S.board.end>0&&left>0;
+  $('leftN').textContent=left?`${left}장 남음`:'모두 뽑음'; $('done').hidden=left>0&&!end;
+  $('done').textContent=end?`남은 쪽지 ${left}장을 모두 열었습니다. 흰 쪽지는 아무도 뽑지 않은 것입니다.`:'쪽지를 모두 뽑았습니다. 설정에서 새 판을 만들 수 있습니다.';
   $('cls').hidden=!S.rest.length; $('clsName').textContent=S.name; $('cls').setAttribute('aria-label',`지금 반 ${S.name}, 바꾸기`);
-  $('turn').hidden=!S.names.length||!left; $('turnName').textContent=S.names[S.turn]||'';
+  $('turn').hidden=!S.names.length||!left||end; $('turnName').textContent=S.names[S.turn]||'';
   $('turn').setAttribute('aria-label',`지금 차례 ${S.names[S.turn]||''}, 바꾸기`);
   $('snd').innerHTML='<svg viewBox="0 0 24 24"><path d="M4 9.5v5h4l5 4v-13l-5 4z"/>'+(S.sound?'<path d="M16.5 9a4.2 4.2 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>':'<path d="M17 9.5l5 5M22 9.5l-5 5"/>')+'</svg>';
   $('snd').title=S.sound?'소리 끄기':'소리 켜기'; $('snd').setAttribute('aria-label',$('snd').title);
@@ -453,11 +457,12 @@ $('grid').onkeydown=e=>{
 /* ---------- 뜯기와 펼치기 ---------- */
 function pick(i){
   if(cur)return;                                   // 한 장을 다 볼 때까지 다음 쪽지는 뜯지 못한다
-  const c=S.board.cells[i], again=!!c.o, from=$('grid').children[i].getBoundingClientRect();
+  const c=S.board.cells[i], again=!!c.o||S.board.end>0;   // 남은 쪽지를 열어 본 판에서는 보기만 하고 뽑지 않는다
+  const from=$('grid').children[i].getBoundingClientRect();
   if(!again){c.o=Math.max(0,...S.board.cells.map(x=>x.o))+1;c.t=Date.now();c.who=S.names[S.turn]||'';save();Snd.tear()}
   cur={i,again,open:false,p:0,at:0}; focusAt=i;
   const r=result(c);
-  $('who').textContent=[c.who,`${i+1}번`].filter(Boolean).join(' ');
+  $('who').textContent=[c.who,`${i+1}번`,c.o?'':'(뽑지 않은 쪽지)'].filter(Boolean).join(' ');
   $('bigR').textContent=r.label; $('bigR').style.setProperty('--c',r.color); $('bigN').textContent=r.name;
   $('outN').textContent=i+1; $('leaf').className=`leaf c${Math.floor(i/cols)%3}`; $('say').textContent='';
   $('strip').classList.remove('open'); $('ok').classList.add('wait');
@@ -539,7 +544,7 @@ function moveTo(id){
   const next=S.rest[k], now={}; ROOM.forEach(f=>{now[f]=S[f];S[f]=next[f]}); S.rest[k]=now; focusAt=0; save();
 }
 $('cls').onclick=()=>{
-  $('roomList').replaceChildren(...rooms().map(q=>{const b=el('button'),n=leftIn(q);b.append(el('span','',q.name),el('small','',n?`${n}장 남음`:'모두 뽑음'));if(q===S)b.setAttribute('aria-current','true');b.onclick=()=>{moveTo(q.id);$('pickRoom').close();render()};return b}));
+  $('roomList').replaceChildren(...rooms().map(q=>{const b=el('button'),n=leftIn(q);b.append(el('span','',q.name),el('small','',!n?'모두 뽑음':q.board.end?'끝남':`${n}장 남음`));if(q===S)b.setAttribute('aria-current','true');b.onclick=()=>{moveTo(q.id);$('pickRoom').close();render()};return b}));
   $('pickRoom').showModal(); $('roomList').querySelector('[aria-current]').focus();
 };
 $('pickNo').onclick=()=>$('pickRoom').close();
@@ -661,11 +666,13 @@ $('names').oninput=()=>{const now=S.names[S.turn];S.names=parseNames($('names').
 const when=t=>{if(!t)return '시각 없음';const d=new Date(t),z=n=>String(n).padStart(2,'0');return `${d.getMonth()+1}/${d.getDate()} ${z(d.getHours())}:${z(d.getMinutes())}`};
 const logs=()=>S.board.cells.map((c,i)=>({c,i,r:result(c)})).filter(x=>x.c.o&&(!$('onlyWin').checked||x.r.p)).sort((a,b)=>b.c.o-a.c.o);
 function fillLogs(){
+  const left=leftIn(S), end=S.board.end>0; $('endRow').hidden=!left; $('end').textContent=end?'다시 덮고 이어서 뽑기':'남은 쪽지 모두 열어 보기';
+  $('endNote').textContent=end?`남은 ${left}장을 열어 두어 더 뽑을 수 없습니다.`:`남은 ${left}장에 무엇이 있었는지 판에서 보여 줍니다.`;
   const L=logs(); $('noLogs').hidden=L.length>0; $('noLogs').textContent=S.board.cells.some(c=>c.o)?'당첨된 쪽지가 아직 없습니다.':'아직 뽑은 쪽지가 없습니다.'; $('csv').disabled=!L.length;
   $('logs').replaceChildren(...L.map(({c,i,r})=>{
     const li=el('li'), b=el('button','btn','되돌리기'); li.style.setProperty('--c',r.color);
     b.setAttribute('aria-label',`${i+1}번 되돌리기`);
-    b.onclick=()=>ask(`${i+1}번 쪽지를 되돌릴까요?`,`${c.who?c.who+'의 ':''}${r.label} 기록을 지우고 쪽지를 다시 붙입니다. 위치를 알 수 없도록 남은 쪽지끼리 자리를 섞습니다.`,'되돌리기',()=>{undo(i);fillLogs()});
+    b.onclick=()=>ask(`${i+1}번 쪽지를 되돌릴까요?`,`${c.who?c.who+'의 ':''}${r.label} 기록을 지우고 쪽지를 다시 붙입니다. ${S.board.end?'열어 둔 남은 쪽지도 다시 덮고, ':'위치를 알 수 없도록 '}남은 쪽지끼리 자리를 섞습니다.`,'되돌리기',()=>{undo(i);fillLogs()});
     const what=el('span'); what.append(`${i+1}번 `); if(c.who)what.append(el('b','',c.who),' '); if(r.p)what.append(r.name);
     li.append(el('span','r',r.label),what,el('span','tm',when(c.t)),b); return li;
   }));
@@ -673,8 +680,20 @@ function fillLogs(){
 function undo(i){
   const cs=S.board.cells, w=S.names.indexOf(cs[i].who); if(w>=0)S.turn=w;
   Object.assign(cs[i],{o:0,t:0,who:''});
-  const shut=cs.filter(c=>!c.o), ids=shuffle(shut.map(c=>c.p)); shut.forEach((c,k)=>{c.p=ids[k]}); save();
+  cover();
 }
+/* 남은 쪽지를 모두 덮고 자리를 섞는다 */
+function cover(){
+  const shut=S.board.cells.filter(c=>!c.o), ids=shuffle(shut.map(c=>c.p)); shut.forEach((c,k)=>{c.p=ids[k]}); S.board.end=0; save();
+}
+$('end').onclick=()=>{
+  const n=leftIn(S);
+  if(S.board.end)return ask('다시 덮고 이어서 뽑을까요?',`남은 ${n}장을 덮고 자리를 섞습니다. 뽑은 기록은 그대로입니다.`,'다시 덮기',()=>{cover();admin(false)});
+  ask('남은 쪽지를 모두 열까요?',`${n}장의 결과가 판에 모두 보이고, 이 판에서는 더 뽑을 수 없습니다. 뽑은 기록에는 들어가지 않습니다.`,'모두 열기',()=>{
+    S.board.end=Date.now(); save(); admin(false); Snd.rustle();
+    if(!still.matches)$('grid').querySelectorAll('.peek').forEach((b,k)=>b.animate([{transform:'scaleY(.4)',transformOrigin:'50% 0'},{transform:'none',transformOrigin:'50% 0'}],{duration:280,delay:Math.min(k*25,900),fill:'backwards',easing:'cubic-bezier(.2,.8,.3,1)'}));
+  });
+};
 $('onlyWin').onchange=fillLogs;
 $('csv').onclick=()=>{
   const q=v=>{v=String(v);if(/^[=+\-@]/.test(v))v="'"+v;return `"${v.replace(/"/g,'""')}"`};
