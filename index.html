@@ -256,7 +256,7 @@ textarea.field{min-height:300px;resize:vertical;line-height:1.7}
       <label class="chk"><input type="checkbox" id="optAuto">쪽지가 저절로 펼쳐지게 하기</label>
       <form id="pwForm" style="margin-top:20px">
         <label class="lab" for="newPw">설정 비밀번호 바꾸기</label>
-        <p class="note" style="margin-bottom:8px">학생이 설정을 열지 못하게 하는 간단한 잠금입니다. 다른 곳에서 쓰는 비밀번호는 넣지 마세요.</p>
+        <p class="note" style="margin-bottom:8px">학생이 설정을 열지 못하게 하는 간단한 잠금입니다. 다른 곳에서 쓰는 비밀번호는 넣지 마세요. <b id="pwBase">지금은 기본 비밀번호 0000을 쓰고 있습니다.</b></p>
         <div class="line"><input class="field" id="newPw" type="password" autocomplete="new-password" style="flex:1;max-width:280px"><button class="btn">바꾸기</button></div>
         <p id="pwMsg" class="sum" role="status"></p>
       </form>
@@ -527,7 +527,7 @@ $('lockNo').onclick=()=>$('lock').close();
 $('lockForm').onsubmit=e=>{
   e.preventDefault();
   if($('pw').value===S.pw){$('lock').close();return admin(true)}
-  $('pwErr').textContent='비밀번호가 맞지 않습니다.'+(S.pw==='0000'?' 아직 바꾸지 않았다면 0000입니다.':''); $('pw').value=''; $('pw').focus();
+  $('pwErr').textContent='비밀번호가 맞지 않습니다.'; $('pw').value=''; $('pw').focus();
 };
 
 /* ---------- 설정 ---------- */
@@ -553,7 +553,7 @@ function fillMake(){
   $('rows').replaceChildren(...d.prizes.map((p,i)=>{
     const row=el('div','prow'), name=el('input','field'), num=el('span','num'), x=el('button','x','×'); row.style.setProperty('--c',RANK[i]);
     name.value=p.name; name.maxLength=40; name.placeholder='상품 이름'; name.setAttribute('aria-label',`${i+1}등 상품 이름`);
-    name.oninput=()=>{p.name=name.value;const q=prizeOf(p.id);if(q)q.name=p.name;save();tally()};   // 이름은 지금 판에도 바로 반영
+    name.oninput=()=>{p.name=name.value;const q=prizeOf(p.id);if(q&&!S.board.cells.some(c=>c.o&&c.p===p.id))q.name=p.name;save();tally()};   // 아직 안 뽑힌 상품만 지금 판에 바로 반영(뽑은 기록의 상품명은 그대로)
     const inp=el('input'); inp.type='number'; inp.inputMode='numeric'; inp.min=0; inp.max=MAX; inp.setAttribute('aria-label',`${i+1}등 개수`);
     const mk=(s,v,l)=>{const b=el('button','',s);b.dataset.d=v;b.setAttribute('aria-label',`${i+1}등 개수 ${l}`);return b}; num.append(mk('−',-1,'줄이기'),inp,mk('+',1,'늘리기'));
     number(num,0,MAX,()=>p.count,v=>{p.count=v;save();tally()});
@@ -583,7 +583,11 @@ $('make').onclick=()=>{
 
 function parseNames(t){
   const seen={};
-  return t.split(/[\n,\t]+/).map(s=>s.trim().replace(/^\d+\s*[.)번]?\s*/,'').slice(0,30)).filter(Boolean).slice(0,200).map(n=>{seen[n]=(seen[n]||0)+1;return seen[n]>1?`${n}(${seen[n]})`:n});
+  /* 이름 앞 번호만 뗀다. '1모둠'이나 번호만 적은 명단은 그대로 이름으로 쓴다. */
+  return t.split('\n').flatMap(line=>{
+    const a=line.split(/[,\t]/).map(s=>s.trim()).filter(Boolean), num=/^\d+번?$/, named=a.some(s=>!num.test(s));
+    return a.filter(s=>!named||!num.test(s)).map(s=>s.replace(/^\d+(?:\s*[.)]\s*|번?\s+)(?=\D)/,'').slice(0,30));
+  }).slice(0,200).map(n=>{seen[n]=(seen[n]||0)+1;return seen[n]>1?`${n}(${seen[n]})`:n});
 }
 function fillNames(){$('names').value=S.names.join('\n');nameN()}
 function nameN(){$('nameN').textContent=S.names.length?`${S.names.length}명`:'명단 없음'}
@@ -614,10 +618,10 @@ $('csv').onclick=()=>{
   a.download=`종이뽑기_${d.getMonth()+1}월${d.getDate()}일.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 };
 
-function fillEtc(){$('optList').checked=S.list;$('optAuto').checked=S.auto;$('newPw').value='';$('pwMsg').textContent=''}
+function fillEtc(){$('optList').checked=S.list;$('optAuto').checked=S.auto;$('newPw').value='';$('pwMsg').textContent='';$('pwBase').hidden=S.pw!=='0000'}
 $('optList').onchange=()=>{S.list=$('optList').checked;save()};
 $('optAuto').onchange=()=>{S.auto=$('optAuto').checked;save()};
-$('pwForm').onsubmit=e=>{e.preventDefault();const v=$('newPw').value;if(!v.trim()){$('pwMsg').textContent='새 비밀번호를 적어 주세요.';return}S.pw=v;save();$('newPw').value='';$('pwMsg').textContent='비밀번호를 바꿨습니다.'};
+$('pwForm').onsubmit=e=>{e.preventDefault();const v=$('newPw').value;if(!v.trim()){$('pwMsg').textContent='새 비밀번호를 적어 주세요.';return}S.pw=v;save();fillEtc();$('pwMsg').textContent='비밀번호를 바꿨습니다.'};
 
 /* ---------- 시작 ---------- */
 addEventListener('resize',()=>{if(!$('play').hidden&&!cur)render()});
