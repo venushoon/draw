@@ -51,7 +51,8 @@ ul,ol{list-style:none}
 h1{font:400 32px/1.15 var(--display);color:var(--red);margin-right:auto}
 .left-n{font-weight:700;font-variant-numeric:tabular-nums}
 .turn{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 14px;border:0;border-radius:6px;background:var(--ink);color:#fff;font-weight:700}
-.turn b{font-weight:800;font-size:20px;color:var(--card)}
+.turn{min-width:0;max-width:100%;white-space:nowrap}
+.turn b{font-weight:800;font-size:20px;color:var(--card);min-width:0;max-width:9em;overflow:hidden;text-overflow:ellipsis}
 .tools{display:flex;gap:8px}
 #cls{min-width:0;padding-right:8px}#cls span{max-width:8em;overflow:hidden;text-overflow:ellipsis}#cls svg{flex:none}
 
@@ -107,7 +108,7 @@ h1{font:400 32px/1.15 var(--display);color:var(--red);margin-right:auto}
   h1{font-size:23px}.head{gap:8px 6px;padding:2px 0 0}.tools{gap:6px}.tools .btn:not(.icon){padding:0 12px}
   .prizes{grid-template-columns:1fr 1fr}
   .prizes li{gap:6px}.prizes .r{min-width:36px;font-size:15px;padding:0 5px}.prizes .n,.prizes .k{font-size:14px}.prizes i{display:none}
-  .head .turn{order:3;flex:1}.head .left-n{order:4;padding:0 4px}#cls{order:3;padding:0 4px 0 12px}#cls span{max-width:6em}
+  .head .turn{order:4;flex:1 1 auto;justify-content:center;gap:6px;padding:0 10px}.head .left-n{order:3;margin-right:auto}#cls{order:3;padding:0 2px 0 8px;gap:2px}#cls span{max-width:6em}
 }
 @media (max-height:480px){
   #play{padding:6px}.card{padding:10px 13px 14px;gap:6px 12px}h1{font-size:24px}.head{flex-wrap:nowrap}
@@ -152,6 +153,7 @@ dialog{color:var(--ink)}
 .field:focus{border-color:var(--ink);outline:2px solid var(--ink);outline-offset:0}
 .err{color:var(--red);font-weight:700}
 .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:6px;margin-top:12px}
+#roomList{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 .picks button{display:flex;justify-content:space-between;align-items:center;gap:6px;min-height:46px;padding:0 10px;border:2px solid #c3c9e0;border-radius:6px;background:#fff;font-weight:700;text-align:left}
 .picks button[aria-current]{border-color:var(--ink);background:var(--card)}
 .picks small{font-weight:700;color:var(--soft);white-space:nowrap}
@@ -227,7 +229,7 @@ textarea.field{min-height:300px;resize:vertical;line-height:1.7}
     <header><h1>설정</h1><button class="btn" id="unset">판으로 돌아가기</button></header>
     <div class="line" id="roomBar">
       <label for="room">반</label><select class="field" id="room"></select>
-      <button class="btn" id="roomAdd">반 추가</button><button class="btn" id="roomName">이름 바꾸기</button><button class="btn" id="roomDel">지우기</button>
+      <button class="btn" id="roomAdd">반 추가</button><button class="btn" id="roomName">이름 바꾸기</button><button class="btn" id="roomDel">반 지우기</button>
       <span class="note" id="roomNote">반마다 판, 상품, 명단, 뽑은 기록을 따로 둘 수 있습니다.</span>
     </div>
     <div class="tabs" role="tablist" id="tabs">
@@ -259,7 +261,7 @@ textarea.field{min-height:300px;resize:vertical;line-height:1.7}
 
     <section role="tabpanel" id="p-logs" aria-labelledby="tab-logs" hidden>
       <div class="line" id="endRow"><button class="btn" id="end"></button><span class="note" id="endNote"></span></div>
-      <div class="line" style="justify-content:space-between"><span class="line" style="margin:0"><label class="chk"><input type="checkbox" id="onlyWin">당첨만 보기</label><label class="chk"><input type="checkbox" id="onlyDue">아직 안 준 것만 보기</label></span><button class="btn" id="csv">엑셀용 파일로 저장</button></div>
+      <div class="line" style="justify-content:space-between"><span class="line" style="margin:0"><label class="chk"><input type="checkbox" id="onlyWin">당첨만 보기</label><label class="chk"><input type="checkbox" id="onlyDue">안 준 것만 보기</label></span><button class="btn" id="csv">엑셀용 파일로 저장</button></div>
       <p class="sum" id="giveN" role="status"></p>
       <p class="note" id="noLogs">아직 뽑은 쪽지가 없습니다.</p>
       <ol class="logs" id="logs"></ol>
@@ -603,7 +605,7 @@ $('roomAdd').onclick=()=>{
 $('roomName').onclick=()=>nameRoom('반 이름 바꾸기','','바꾸기',S.name,S,n=>{S.name=n;save()});
 $('roomDel').onclick=()=>{
   const n=S.board.cells.length-leftIn(S), id=S.id;
-  ask('이 반을 지울까요?',`'${S.name}'의 판과 명단${n?`, 뽑은 ${n}장의 기록`:''}이 모두 지워지고 되돌릴 수 없습니다. 다른 반은 그대로입니다.`,'지우기',()=>{moveTo(rooms().find(q=>q.id!==id).id);S.rest=S.rest.filter(q=>q.id!==id);save();tab(nowTab())});
+  ask('이 반을 지울까요?',`'${S.name}'의 판과 명단${n?`, 뽑은 ${n}장의 기록`:''}이 모두 지워지고 되돌릴 수 없습니다. 다른 반은 그대로입니다.`,'반 지우기',()=>{moveTo(rooms().find(q=>q.id!==id).id);S.rest=S.rest.filter(q=>q.id!==id);save();tab(nowTab())});
 };
 function tab(k){
   fillRooms();
